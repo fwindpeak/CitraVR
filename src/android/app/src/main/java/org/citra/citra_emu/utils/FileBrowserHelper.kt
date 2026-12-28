@@ -31,8 +31,8 @@ object FileBrowserHelper {
                 val filename = file?.name
                 val extensionStart = filename?.lastIndexOf('.') ?: 0
                 if (extensionStart > 0) {
-                    val fileExtension = filename?.substring(extensionStart + 1)
-                    if (extension.contains(fileExtension)) {
+                    val fileExtension = filename?.substring(extensionStart + 1)?.lowercase()
+                    if (fileExtension != null && extension.contains(fileExtension)) {
                         filePaths.add(file?.uri.toString())
                     }
                 }

@@ -11,7 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 class OpenFileResultContract : ActivityResultContract<Boolean?, Intent?>() {
     override fun createIntent(context: Context, input: Boolean?): Intent =
         Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .setType("application/octet-stream")
+            .setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, input)
 
     override fun parseResult(resultCode: Int, intent: Intent?): Intent? = intent

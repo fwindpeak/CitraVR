@@ -47,6 +47,13 @@ android {
     packaging {
         // This is necessary for libadrenotools custom driver loading
         jniLibs.useLegacyPackaging = true
+        // Resolve duplicate metadata files from smbj and its transitive dependencies
+        resources.pickFirsts.add("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+        resources.excludes.add("META-INF/LICENSE.txt")
+        resources.excludes.add("META-INF/NOTICE.txt")
+        resources.excludes.add("META-INF/DEPENDENCIES")
+        resources.excludes.add("META-INF/BCKEY.DSA")
+        resources.excludes.add("META-INF/BCKEY.SF")
     }
 
     buildFeatures {
@@ -100,6 +107,12 @@ android {
         // There are no product flavors; CitraVR is always the sideloaded ("vanilla") variant.
         // Kotlin and native code still check the flavor to gate googlePlay-only behavior.
         buildConfigField("String", "FLAVOR", "\"vanilla\"")
+        // Optional default SMB initial path from gitignored src/android/local.properties
+        buildConfigField(
+            "String",
+            "SMB_DEFAULT_INITIAL_PATH",
+            "\"${escapeForJavaString(getLocalProperty("smb.defaultInitialPath"))}\""
+        )
     }
 
     val keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
@@ -186,6 +199,7 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.android.material:material:1.9.0")
+    implementation("com.hierynomus:smbj:0.13.0")
     implementation("info.debatty:java-string-similarity:2.0.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("org.ini4j:ini4j:0.5.4")
@@ -278,6 +292,24 @@ fun getGitHash(): String =
 
 fun getBranch(): String =
     runGitCommand(ProcessBuilder("git", "rev-parse", "--abbrev-ref", "HEAD")) ?: "dummy-branch"
+
+fun getLocalProperty(key: String): String {
+    val localPropsFile = rootProject.file("local.properties")
+    if (!localPropsFile.exists()) {
+        return ""
+    }
+    val prefix = "$key="
+    return localPropsFile.useLines(Charsets.UTF_8) { lines ->
+        lines.firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)?.trim() ?: ""
+    }
+}
+
+fun escapeForJavaString(value: String): String =
+    value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
 
 fun runGitCommand(command: ProcessBuilder): String? {
     try {

@@ -369,7 +369,14 @@ ResultStatus AppLoader_NCCH::ReadCode(std::vector<u8>& buffer) {
 }
 
 ResultStatus AppLoader_NCCH::ReadIcon(std::vector<u8>& buffer) {
-    return overlay_ncch->LoadSectionExeFS("icon", buffer);
+    ResultStatus result = overlay_ncch->LoadSectionExeFS("icon", buffer);
+    if (result != ResultStatus::Success && result != ResultStatus::ErrorEncrypted &&
+        fallback_smdh) {
+        buffer.resize(sizeof(SMDH));
+        std::memcpy(buffer.data(), fallback_smdh.get(), sizeof(SMDH));
+        return ResultStatus::Success;
+    }
+    return result;
 }
 
 ResultStatus AppLoader_NCCH::ReadBanner(std::vector<u8>& buffer) {

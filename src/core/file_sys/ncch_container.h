@@ -237,10 +237,10 @@ namespace FileSys {
  */
 class NCCHContainer {
 public:
-    NCCHContainer(const std::string& filepath, u32 ncch_offset = 0, u32 partition = 0);
+    NCCHContainer(const std::string& filepath, u64 ncch_offset = 0, u32 partition = 0);
     NCCHContainer() {}
 
-    Loader::ResultStatus OpenFile(const std::string& filepath, u32 ncch_offset = 0,
+    Loader::ResultStatus OpenFile(const std::string& filepath, u64 ncch_offset = 0,
                                   u32 partition = 0);
 
     /**
@@ -371,7 +371,7 @@ private:
     bool is_loaded = false;
     bool is_compressed = false;
 
-    u32 ncch_offset = 0; // Offset to NCCH header, can be 0 for NCCHs or non-zero for CIAs/NCSDs
+    u64 ncch_offset = 0; // Offset to NCCH header, can be 0 for NCCHs or non-zero for CIAs/NCSDs
     u32 exefs_offset = 0;
     u32 partition = 0;
 

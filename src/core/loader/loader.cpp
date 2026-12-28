@@ -2,20 +2,165 @@
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
 
+#include <cstring>
 #include <memory>
 #include <string>
+#include "common/alignment.h"
 #include "common/logging/log.h"
 #include "common/string_util.h"
 #include "common/zstd_compression.h"
 #include "core/core.h"
+#include "core/file_sys/cia_container.h"
 #include "core/hle/kernel/process.h"
 #include "core/hle/service/am/am.h"
 #include "core/loader/3dsx.h"
 #include "core/loader/artic.h"
 #include "core/loader/elf.h"
 #include "core/loader/ncch.h"
+#include "core/loader/smdh.h"
 
 namespace Loader {
+
+namespace {
+
+bool IsValidCIAHeader(const FileSys::CIAHeader& header, u64 file_size, u64& out_content_offset) {
+    constexpr u32 MAX_SECTION_SIZE = 16 * 1024 * 1024; // 16 MiB
+    if (header.header_size != FileSys::CIA_HEADER_SIZE) {
+        return false;
+    }
+    if (header.cert_size == 0 || header.cert_size > MAX_SECTION_SIZE || header.tik_size == 0 ||
+        header.tik_size > MAX_SECTION_SIZE || header.tmd_size == 0 ||
+        header.tmd_size > MAX_SECTION_SIZE) {
+        return false;
+    }
+
+    const u64 cert_offset = Common::AlignUp(u64{header.header_size}, FileSys::CIA_SECTION_ALIGNMENT);
+    const u64 tik_offset =
+        Common::AlignUp(cert_offset + u64{header.cert_size}, FileSys::CIA_SECTION_ALIGNMENT);
+    const u64 tmd_offset =
+        Common::AlignUp(tik_offset + u64{header.tik_size}, FileSys::CIA_SECTION_ALIGNMENT);
+    const u64 content_offset =
+        Common::AlignUp(tmd_offset + u64{header.tmd_size}, FileSys::CIA_SECTION_ALIGNMENT);
+
+    if (content_offset > file_size || header.content_size > file_size - content_offset) {
+        return false;
+    }
+
+    out_content_offset = content_offset;
+    return true;
+}
+
+bool IdentifyCIA(FileUtil::IOFile* file) {
+    if (!file || !file->IsOpen()) {
+        return false;
+    }
+
+    std::optional<u32> magic_zstd = FileUtil::Z3DSReadIOFile::GetUnderlyingFileMagic(file);
+    if (magic_zstd.has_value()) {
+        return *magic_zstd == MakeMagic('C', 'I', 'A', '\0');
+    }
+
+    const u64 file_size = file->GetSize();
+    if (file_size < sizeof(FileSys::CIAHeader)) {
+        return false;
+    }
+
+    FileSys::CIAHeader header{};
+    if (!file->Seek(0, SEEK_SET) || file->ReadBytes(&header, sizeof(header)) != sizeof(header)) {
+        return false;
+    }
+
+    u64 content_offset = 0;
+    if (!IsValidCIAHeader(header, file_size, content_offset)) {
+        return false;
+    }
+
+    u32 magic = 0;
+    if (content_offset + 0x104 > file_size || !file->Seek(content_offset + 0x100, SEEK_SET) ||
+        file->ReadBytes(&magic, sizeof(magic)) != sizeof(magic)) {
+        return false;
+    }
+
+    return magic == MakeMagic('N', 'C', 'C', 'H');
+}
+
+bool ParseCIA(FileUtil::IOFile& raw_file, u64& out_ncch_offset,
+              std::unique_ptr<SMDH>& out_meta_smdh) {
+    if (!raw_file.IsOpen()) {
+        return false;
+    }
+
+    std::unique_ptr<FileUtil::IOFile> owned_reader;
+    FileUtil::IOFile* file = &raw_file;
+
+    if (FileUtil::Z3DSReadIOFile::GetUnderlyingFileMagic(&raw_file).has_value()) {
+        auto reopened = std::make_unique<FileUtil::IOFile>(raw_file.Filename(), "rb");
+        if (!reopened->IsOpen()) {
+            return false;
+        }
+        owned_reader = std::make_unique<FileUtil::Z3DSReadIOFile>(std::move(reopened));
+        file = owned_reader.get();
+    }
+
+    const u64 file_size = file->GetSize();
+    if (file_size < sizeof(FileSys::CIAHeader)) {
+        return false;
+    }
+
+    FileSys::CIAHeader header{};
+    if (!file->Seek(0, SEEK_SET) || file->ReadBytes(&header, sizeof(header)) != sizeof(header)) {
+        return false;
+    }
+
+    u64 first_content_offset = 0;
+    if (!IsValidCIAHeader(header, file_size, first_content_offset)) {
+        return false;
+    }
+
+    FileSys::CIAContainer container;
+    if (!file->Seek(0, SEEK_SET) || container.Load(file) != ResultStatus::Success) {
+        return false;
+    }
+
+    const auto& tmd = container.GetTitleMetadata();
+    const auto* cia_header = container.GetHeader();
+    if (!cia_header || tmd.GetContentCount() == 0) {
+        return false;
+    }
+
+    bool found_ncch = false;
+    u64 running_offset = first_content_offset;
+    for (std::size_t i = 0; i < tmd.GetContentCount(); ++i) {
+        const u64 content_size = container.GetContentSize(i);
+        if (cia_header->IsContentPresent(i) && running_offset + 0x200 <= file_size) {
+            u32 magic = 0;
+            if (file->Seek(running_offset + 0x100, SEEK_SET) &&
+                file->ReadBytes(&magic, sizeof(magic)) == sizeof(magic) &&
+                magic == MakeMagic('N', 'C', 'C', 'H')) {
+                out_ncch_offset = running_offset;
+                found_ncch = true;
+                break;
+            }
+        }
+        if (content_size > file_size - running_offset) {
+            break;
+        }
+        running_offset += content_size;
+    }
+
+    if (!found_ncch) {
+        return false;
+    }
+
+    if (container.GetSMDH()) {
+        out_meta_smdh = std::make_unique<SMDH>();
+        std::memcpy(out_meta_smdh.get(), container.GetSMDH().get(), sizeof(SMDH));
+    }
+
+    return true;
+}
+
+} // namespace
 
 FileType IdentifyFile(FileUtil::IOFile& file) {
     FileType type;
@@ -30,6 +175,10 @@ FileType IdentifyFile(FileUtil::IOFile& file) {
     CHECK_TYPE(NCCH)
 
 #undef CHECK_TYPE
+
+    if (IdentifyCIA(&file)) {
+        return FileType::CIA;
+    }
 
     return FileType::Unknown;
 }
@@ -113,6 +262,18 @@ static std::unique_ptr<AppLoader> GetFileLoader(Core::System& system, FileUtil::
     case FileType::CCI:
         return std::make_unique<AppLoader_NCCH>(system, std::move(file), filepath);
 
+    // CIA container format (supports .cia and Z3DS-compressed .zcia).
+    case FileType::CIA: {
+        u64 ncch_offset = 0;
+        std::unique_ptr<SMDH> meta_smdh;
+        if (!ParseCIA(file, ncch_offset, meta_smdh)) {
+            LOG_ERROR(Loader, "Failed to parse CIA file {}", filepath);
+            return nullptr;
+        }
+        return std::make_unique<AppLoader_NCCH>(system, std::move(file), filepath, ncch_offset,
+                                                FileType::CIA, std::move(meta_smdh));
+    }
+
     case FileType::ARTIC: {
         Apploader_Artic::ArticInitMode mode = Apploader_Artic::ArticInitMode::NONE;
         if (filename.starts_with("articinio://")) {
@@ -187,7 +348,7 @@ std::optional<std::pair<Loader::AppLoader::CompressFileInfo, size_t>> GetCompres
     compress_info.is_supported = false;
     size_t frame_size{};
     auto loader = Loader::GetLoader(filepath);
-    if (loader) {
+    if (loader && loader->GetFileType() != FileType::CIA) {
         compress_info = loader->GetCompressFileInfo();
         frame_size = FileUtil::Z3DSWriteIOFile::DEFAULT_FRAME_SIZE;
     } else {

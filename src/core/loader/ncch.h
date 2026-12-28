@@ -9,16 +9,21 @@
 #include "common/swap.h"
 #include "core/file_sys/ncch_container.h"
 #include "core/loader/loader.h"
+#include "core/loader/smdh.h"
 
 namespace Loader {
 
-/// Loads an NCCH file (e.g. from a CCI, or the first NCCH in a CXI)
+/// Loads an NCCH file (e.g. from a CCI, a CIA, or the first NCCH in a CXI)
 class AppLoader_NCCH final : public AppLoader {
 public:
-    AppLoader_NCCH(Core::System& system_, FileUtil::IOFile&& file, const std::string& filepath)
-        : AppLoader(system_, std::move(file)), base_ncch(filepath), overlay_ncch(&base_ncch),
-          filepath(filepath) {
-        filetype = IdentifyType(this->file.get());
+    AppLoader_NCCH(Core::System& system_, FileUtil::IOFile&& file, const std::string& filepath,
+                   u64 ncch_offset = 0, FileType filetype_override = FileType::Error,
+                   std::unique_ptr<SMDH> fallback_smdh_ = nullptr)
+        : AppLoader(system_, std::move(file)), base_ncch(filepath, ncch_offset),
+          overlay_ncch(&base_ncch), filepath(filepath),
+          fallback_smdh(std::move(fallback_smdh_)) {
+        filetype = filetype_override != FileType::Error ? filetype_override
+                                                        : IdentifyType(this->file.get());
         this->file.reset();
     }
 
@@ -108,6 +113,7 @@ private:
 
     std::string filepath;
     FileType filetype;
+    std::unique_ptr<SMDH> fallback_smdh;
 };
 
 } // namespace Loader

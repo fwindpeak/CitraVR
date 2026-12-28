@@ -37,6 +37,11 @@ import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -56,6 +61,7 @@ import org.citra.citra_emu.features.cheats.ui.CheatsFragmentDirections
 import org.citra.citra_emu.fragments.IndeterminateProgressDialogFragment
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.BuildUtil
+import org.citra.citra_emu.utils.CiaInstallWorker
 import org.citra.citra_emu.utils.FileUtil
 import org.citra.citra_emu.utils.GameIconUtils
 import org.citra.citra_emu.utils.Log
@@ -117,7 +123,33 @@ class GameAdapter(
         lastClickTime = SystemClock.elapsedRealtime()
 
         val holder = view.tag as GameViewHolder
-        gameExists(holder)
+        if (!gameExists(holder)) {
+            return
+        }
+
+        if (isInstallableCiaUpdateOrDlc(holder.game)) {
+            MaterialAlertDialogBuilder(view.context)
+                .setTitle(R.string.install_cia_title)
+                .setMessage(holder.game.title)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val workManager = WorkManager.getInstance(view.context.applicationContext)
+                    workManager.enqueueUniqueWork(
+                        "installCiaWork",
+                        ExistingWorkPolicy.APPEND_OR_REPLACE,
+                        OneTimeWorkRequest.Builder(CiaInstallWorker::class.java)
+                            .setInputData(
+                                Data.Builder()
+                                    .putStringArray("CIA_FILES", arrayOf(holder.game.description))
+                                    .build()
+                            )
+                            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                            .build()
+                    )
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
 
         val preferences =
             PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
@@ -130,9 +162,20 @@ class GameAdapter(
 
        // val action = HomeNavigationDirections.actionGlobalEmulationActivity(holder.game)
        // view.findNavController().navigate(action)
+        val launchPath = if (holder.game.isInstalled) {
+            if (BuildUtil.isGooglePlayBuild) {
+                CitraApplication.documentsTree.getUri(holder.game.path).toString()
+            } else {
+                val userDir = NativeLibrary.getUserDirectory().trimEnd('/')
+                val relPath = holder.game.path.trimStart('/')
+                "!$userDir/$relPath"
+            }
+        } else {
+            holder.game.path
+        }
         VrActivity.launch(
             view.context,
-            holder.game.path,
+            launchPath,
             holder.game.title,
             holder.game.titleId
         )
@@ -146,7 +189,9 @@ class GameAdapter(
     override fun onLongClick(view: View): Boolean {
         val context = view.context
         val holder = view.tag as GameViewHolder
-        gameExists(holder)
+        if (!gameExists(holder)) {
+            return true
+        }
 
         if (!holder.game.valid) {
             MaterialAlertDialogBuilder(context)
@@ -743,6 +788,14 @@ class GameAdapter(
             }()
             dialogShortcutBinding!!.shortcutIcon.setImageBitmap(scaledBitmap)
         }
+    }
+
+    private fun isInstallableCiaUpdateOrDlc(game: Game): Boolean {
+        if (game.isInstalled || !game.fileType.startsWith("CIA")) {
+            return false
+        }
+        val titleIdHigh = game.titleId ushr 32
+        return titleIdHigh == 0x0004000EL || titleIdHigh == 0x0004008CL
     }
 
     private fun isValidGame(extension: String): Boolean = Game.badExtensions.stream()

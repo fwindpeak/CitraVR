@@ -112,12 +112,12 @@ static bool LZSS_Decompress(std::span<const u8> compressed, std::span<u8> decomp
     return true;
 }
 
-NCCHContainer::NCCHContainer(const std::string& filepath, u32 ncch_offset, u32 partition)
+NCCHContainer::NCCHContainer(const std::string& filepath, u64 ncch_offset, u32 partition)
     : ncch_offset(ncch_offset), partition(partition), filepath(filepath) {
     file = std::make_unique<FileUtil::IOFile>(filepath, "rb");
 }
 
-Loader::ResultStatus NCCHContainer::OpenFile(const std::string& filepath_, u32 ncch_offset_,
+Loader::ResultStatus NCCHContainer::OpenFile(const std::string& filepath_, u64 ncch_offset_,
                                              u32 partition_) {
     filepath = filepath_;
     ncch_offset = ncch_offset_;
@@ -484,8 +484,9 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
                       section.offset, section.size, section.name);
 
             s64 section_offset =
-                is_proto ? section.offset
-                         : (section.offset + exefs_offset + sizeof(ExeFs_Header) + ncch_offset);
+                is_proto ? static_cast<s64>(section.offset)
+                         : (static_cast<s64>(section.offset) + exefs_offset +
+                            sizeof(ExeFs_Header) + ncch_offset);
             exefs_file->Seek(section_offset, SEEK_SET);
 
             size_t section_size = is_proto ? Common::AlignUp(section.size, 0x10) : section.size;
@@ -628,8 +629,9 @@ Loader::ResultStatus NCCHContainer::ReadRomFS(std::shared_ptr<RomFSReader>& romf
     if (!file || !file->IsOpen())
         return Loader::ResultStatus::Error;
 
-    u32 romfs_offset = ncch_offset + (ncch_header.romfs_offset * block_size) + 0x1000;
-    u32 romfs_size = (ncch_header.romfs_size * block_size) - 0x1000;
+    u64 romfs_offset = ncch_offset + (static_cast<u64>(ncch_header.romfs_offset) * block_size) +
+                       0x1000;
+    u64 romfs_size = (static_cast<u64>(ncch_header.romfs_size) * block_size) - 0x1000;
 
     LOG_DEBUG(Service_FS, "RomFS offset:           0x{:08X}", romfs_offset);
     LOG_DEBUG(Service_FS, "RomFS size:             0x{:08X}", romfs_size);

@@ -19,6 +19,9 @@
         <action
             android:id="@+id/action_homeSettingsFragment_to_driverManagerFragment"
             app:destination="@id/driverManagerFragment" />
+        <action
+            android:id="@+id/action_homeSettingsFragment_to_smbBrowserFragment"
+            app:destination="@id/smbBrowserFragment" />
     </fragment>
 
     <fragment
@@ -85,5 +88,10 @@
         android:id="@+id/driverManagerFragment"
         android:name="org.citra.citra_emu.fragments.DriverManagerFragment"
         android:label="DriverManagerFragment" />
+
+    <fragment
+        android:id="@+id/smbBrowserFragment"
+        android:name="org.citra.citra_emu.features.smb.SmbBrowserFragment"
+        android:label="SmbBrowserFragment" />
 
 </navigation>

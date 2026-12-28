@@ -544,7 +544,7 @@ static CompressionStatus GetCompressFileInfo(Loader::AppLoader::CompressFileInfo
     compress_info.is_supported = false;
     size_t frame_size{};
     auto loader = Loader::GetLoader(filepath);
-    if (loader) {
+    if (loader && loader->GetFileType() != Loader::FileType::CIA) {
         compress_info = loader->GetCompressFileInfo();
         frame_size = FileUtil::Z3DSWriteIOFile::DEFAULT_FRAME_SIZE;
     } else {
@@ -667,7 +667,7 @@ jstring Java_org_citra_citra_1emu_NativeLibrary_getRecommendedExtension(
     std::string uncompressed_ext;
 
     auto loader = Loader::GetLoader(input_path);
-    if (loader) {
+    if (loader && loader->GetFileType() != Loader::FileType::CIA) {
         auto compress_info = loader->GetCompressFileInfo();
         if (compress_info.is_supported) {
             compressed_ext = compress_info.recommended_compressed_extension;
@@ -1205,8 +1205,14 @@ JNIEXPORT jobject JNICALL Java_org_citra_citra_1emu_utils_CiaInstallWorker_insta
     std::string path = GetJString(env, jpath);
     Service::AM::InstallStatus res = Service::AM::InstallCIA(
         path, [env, jobj](std::size_t total_bytes_read, std::size_t file_size) {
-            env->CallVoidMethod(jobj, IDCache::GetCiaInstallHelperSetProgress(),
-                                static_cast<jint>(file_size), static_cast<jint>(total_bytes_read));
+            constexpr jint MAX_PROGRESS = 10000;
+            const jint progress =
+                file_size > 0
+                    ? static_cast<jint>(
+                          (static_cast<double>(total_bytes_read) / file_size) * MAX_PROGRESS)
+                    : 0;
+            env->CallVoidMethod(jobj, IDCache::GetCiaInstallHelperSetProgress(), MAX_PROGRESS,
+                                progress);
         });
 
     return IDCache::GetJavaCiaInstallStatus(res);

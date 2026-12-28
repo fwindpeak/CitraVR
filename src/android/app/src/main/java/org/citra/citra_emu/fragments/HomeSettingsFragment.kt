@@ -140,6 +140,15 @@ class HomeSettingsFragment : Fragment() {
                 { mainActivity.ciaFileInstaller.launch(true) }
             ),
             HomeSetting(
+                R.string.smb_install_title,
+                R.string.smb_install_description,
+                R.drawable.ic_network,
+                {
+                    binding.root.findNavController()
+                        .navigate(R.id.action_homeSettingsFragment_to_smbBrowserFragment)
+                }
+            ),
+            HomeSetting(
                 R.string.share_log,
                 R.string.share_log_description,
                 R.drawable.ic_share,

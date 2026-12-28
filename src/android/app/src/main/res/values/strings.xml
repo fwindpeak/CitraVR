@@ -1086,4 +1086,46 @@
     <string name="reset_per_game_settings">Reset per-game settings?</string>
     <string name="reset_per_game_settings_description">Remove this game’s overrides and restore its effective compatibility and global values?</string>
     <string name="reset_per_game_settings_failed">The per-game settings could not be reset.</string>
+
+    <!-- LAN SMB Game Installer -->
+    <string name="smb_install_title">Install from SMB</string>
+    <string name="smb_install_description">Connect to a LAN SMB server to browse and install games</string>
+    <string name="smb_browser_title">SMB Servers</string>
+    <string name="smb_add_server">Add Server</string>
+    <string name="smb_edit_server">Edit Server</string>
+    <string name="smb_delete_server_title">Delete Server</string>
+    <string name="smb_delete_server_message">Remove \"%1$s\" from saved SMB servers?</string>
+    <string name="smb_no_servers">No SMB servers saved yet.\nTap \"Add Server\" to connect to a LAN share.</string>
+    <string name="smb_empty_folder">No supported games or folders found here.</string>
+    <string name="smb_refresh">Refresh</string>
+    <string name="smb_field_name">Display Name (optional)</string>
+    <string name="smb_field_host">Host / IP Address</string>
+    <string name="smb_field_port">Port</string>
+    <string name="smb_field_share">Share Name (e.g. Games)</string>
+    <string name="smb_field_path">Subfolder (optional)</string>
+    <string name="smb_field_guest">Anonymous / Guest login</string>
+    <string name="smb_field_username">Username (optional)</string>
+    <string name="smb_field_password">Password (optional)</string>
+    <string name="smb_field_domain">Domain / Workgroup (optional)</string>
+    <string name="smb_error_invalid_server">Please enter a valid host, share name, and port (1-65535).</string>
+    <string name="smb_error_connect_title">SMB Connection Failed</string>
+    <string name="smb_error_no_games_folder">Please select a Games Folder first in Settings before downloading ROM files.</string>
+    <string name="smb_error_insufficient_space">Not enough free storage space for \"%1$s\".</string>
+    <string name="smb_action_install_cia">Install to Emulator</string>
+    <string name="smb_action_save_to_games">Save to Games Folder</string>
+    <string name="smb_confirm_download_rom">Download \"%1$s\" (%2$s) to your Games Folder?</string>
+    <string name="smb_download_started">Started downloading \"%1$s\"</string>
+    <string name="smb_download_complete">Downloaded \"%1$s\" successfully</string>
+    <string name="smb_download_failed">Failed to download \"%1$s\": %2$s</string>
+    <string name="smb_downloading_title">Downloading %1$s</string>
+    <string name="smb_installing_title">Installing %1$s</string>
+    <string name="smb_notification_channel_name" translatable="false">CitraVR SMB Transfer</string>
+    <string name="smb_notification_channel_id" translatable="false">citra-smb</string>
+    <string name="smb_notification_channel_description">CitraVR notifications during SMB game downloads</string>
+    <string name="smb_notification_downloading">Downloading %1$s</string>
+    <string name="smb_notification_success_title">SMB download complete</string>
+    <string name="smb_notification_error_title">SMB download failed</string>
+    <string name="smb_type_folder">Folder</string>
+    <string name="smb_type_cia">%1$s · Installable / Direct</string>
+    <string name="smb_type_rom">%1$s · ROM</string>
 </resources>

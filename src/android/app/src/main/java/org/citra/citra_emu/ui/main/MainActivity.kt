@@ -41,6 +41,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -55,6 +56,7 @@ import org.citra.citra_emu.R
 import org.citra.citra_emu.contracts.OpenFileResultContract
 import org.citra.citra_emu.databinding.ActivityMainBinding
 import org.citra.citra_emu.dialogs.NetPlayDialog
+import org.citra.citra_emu.features.smb.SmbDownloadWorker
 import org.citra.citra_emu.features.settings.model.Settings
 import org.citra.citra_emu.features.settings.model.SettingsViewModel
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
@@ -209,6 +211,24 @@ class MainActivity :
         }
 
         setInsets()
+
+        val completedWorkIds = mutableSetOf<java.util.UUID>()
+        val workManager = WorkManager.getInstance(applicationContext)
+        listOf("installCiaWork", SmbDownloadWorker.UNIQUE_WORK_NAME).forEach { workName ->
+            workManager.getWorkInfosForUniqueWorkLiveData(workName).observe(this) { infos ->
+                var shouldReload = false
+                infos.forEach { info ->
+                    if (info.state == WorkInfo.State.SUCCEEDED &&
+                        completedWorkIds.add(info.id)
+                    ) {
+                        shouldReload = true
+                    }
+                }
+                if (shouldReload) {
+                    gamesViewModel.reloadGames(false)
+                }
+            }
+        }
 
         // Check for the TWO_INSTANCES string extra
         if (getIntent().getBooleanExtra(VrActivity.EXTRA_ERROR_TWO_INSTANCES, false)) {

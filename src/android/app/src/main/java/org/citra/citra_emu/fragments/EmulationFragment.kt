@@ -148,7 +148,18 @@ class EmulationFragment :
         }
         if (intentUri != null) {
             if (!BuildUtil.isGooglePlayBuild) {
-                val intentUriString = intentUri.toString()
+                var intentUriString = intentUri.toString()
+                if (intentUriString.startsWith("/sdmc/") || intentUriString.startsWith("/nand/")) {
+                    val userDir = NativeLibrary.getUserDirectory().trimEnd('/')
+                    intentUriString = "!$userDir$intentUriString"
+                    intentUri = Uri.parse(intentUriString)
+                } else if (intentUri.scheme == null &&
+                    intentUriString.startsWith("/") &&
+                    java.io.File(intentUriString).exists()
+                ) {
+                    intentUriString = "!$intentUriString"
+                    intentUri = Uri.parse(intentUriString)
+                }
                 // We need to build a special path as the incoming URI may be SAF exclusive
                 Log.warning(
                     "[EmulationFragment] Cannot determine native path of URI \"" +

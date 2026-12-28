@@ -30,3 +30,20 @@
 -keep class org.citra.citra_emu.vr.ui.VrErrorMessageLayer { *; }
 -keep class org.citra.citra_emu.vr.ui.VrRibbonLayer { *; }
 -keepattributes SourceFile,LineNumberTable
+
+# SMBJ and transitive dependencies (uses reflection / event bus handlers)
+-keep class com.hierynomus.smbj.** { *; }
+-keep class com.hierynomus.mssmb2.** { *; }
+-keep class com.hierynomus.msfscc.** { *; }
+-keep class com.hierynomus.mserref.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keepclassmembers class * {
+    @net.engio.mbassy.listener.Handler *;
+}
+-dontwarn com.hierynomus.**
+-dontwarn net.engio.mbassy.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.security.**
+-dontwarn org.slf4j.**
+-dontwarn org.bouncycastle.**
+-dontwarn com.rapid7.**
