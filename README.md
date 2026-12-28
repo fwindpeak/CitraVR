@@ -38,6 +38,9 @@ The project is still small, but I'm looking for ways to improve it as time goes 
 - Broad controller support
 - Large, moveable/resizeable screen
 - Playable in mixed reality
+- Direct loading and installation of decrypted `.cia` / `.zcia` files (including update/DLC install prompts)
+- LAN SMB (SMB2/SMB3) server browser to download and install games directly on Quest
+  - Optional build-time default path: set `smb.defaultInitialPath=/your/path` in `src/android/local.properties` (gitignored)
 - Low-overhead port
 - Fully GPL-licensed, 100% independent of the Meta SDK
 
