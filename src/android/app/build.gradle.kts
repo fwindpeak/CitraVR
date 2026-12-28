@@ -115,14 +115,24 @@ android {
         )
     }
 
-    val keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
-    if (keystoreFile != null) {
+    val keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.ifBlank { null }
+        ?: getLocalProperty("jks.file").ifBlank { null }
+    val keystorePass = System.getenv("ANDROID_KEYSTORE_PASS")?.ifBlank { null }
+        ?: getLocalProperty("jks.password").ifBlank { null }
+    val keyAliasValue = System.getenv("ANDROID_KEY_ALIAS")?.ifBlank { null }
+        ?: getLocalProperty("jks.alias").ifBlank { null }
+    val keyPassValue = System.getenv("ANDROID_KEY_PASS")?.ifBlank { null }
+        ?: getLocalProperty("jks.keyPassword").ifBlank { null }
+        ?: keystorePass
+    val hasReleaseSigning = keystoreFile != null && keystorePass != null && keyAliasValue != null
+
+    if (hasReleaseSigning) {
         signingConfigs {
             create("release") {
-                storeFile = file(keystoreFile)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASS")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEYSTORE_PASS")
+                storeFile = file(keystoreFile!!)
+                storePassword = keystorePass
+                keyAlias = keyAliasValue
+                keyPassword = keyPassValue
             }
         }
     }
@@ -130,7 +140,7 @@ android {
     buildTypes {
         // Signed by release key, allowing for upload to Play Store.
         release {
-            signingConfig = if (keystoreFile != null) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
